@@ -103,7 +103,9 @@ progress) but a live process with a dead listener passes the prune. The proxy no
 evicts-and-retries on `HttpRequestError.ConnectionError` only: the connection was never
 established, so no solve is ever duplicated. Each attempt holds upstream's `ChildLease`.
 `EvictChild` kills the process only when no other request holds a lease on it; otherwise it only
-leaves the pool.
+leaves the pool. It kills the whole process tree, as upstream's `ShutdownChildren` does on
+timeout: a helper process a plug-in started (for example Formlabs `PreFormServer.exe`) outlived the
+evicted child. `9.x.selva` §8 still kills only the process (not ported yet).
 
 Also logs the child's response body on any non-success status, so 500s from compute.geometry are
 diagnosable from the parent log rather than only forwarded to the caller.

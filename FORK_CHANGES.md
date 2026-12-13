@@ -387,9 +387,12 @@ polling `/idlespan`, their logs silent because `Log.CloseAndFlush()` had already
 counting such a child, because it prunes only exited processes; the next request removes it
 through §8. Upstream fixed this on 9.x in `05b59c5` ("Exit compute.geometry without native DLL
 teardown", COMPUTE-378, mcneel/compute.rhino3d#958): on Windows the child ends itself with `TerminateProcess` once the
-log is flushed. This is that change, verbatim. `TerminateProcess` does not end helper processes a
-plug-in started; plug-ins have to tie those to their host. `9.x.selva` has the change from upstream
-9.x. Drop this section when `upstream/8.x` adopts it.
+log is flushed. This is that change, plus one step upstream does not have: `TerminateProcess` skips
+the `ProcessExit` handlers, and a plug-in may end its helper processes there. Measured with a
+plug-in that runs Formlabs `PreFormServer.exe`: on a normal exit the helper ended with the child;
+with `TerminateProcess` alone it survived. So the child first ends the process trees of its direct children
+(`ChildProcesses.cs`). `9.x.selva` has `TerminateProcess` from upstream 9.x but not the helper step
+(not ported yet). Drop the backport part when `upstream/8.x` adopts it.
 
 ## Non-source divergence
 

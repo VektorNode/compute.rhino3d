@@ -132,7 +132,12 @@ namespace compute.geometry
             // own shutdown, no longer listening but never exiting.
             // Skip native DLL teardown, where RhinoCore calls into managed code after .NET has shut down (RH-98958).
             if (OperatingSystem.IsWindows())
+            {
+                // VEKTORNODE: SELVA FIX — helpers first: TerminateProcess skips the ProcessExit handlers
+                // that would have ended them (see ChildProcesses).
+                ChildProcesses.TryKillSubtrees();
                 TerminateProcess(GetCurrentProcess(), 0);
+            }
             // ── END   VEKTORNODE: SELVA FIX — Windows child exits without native teardown ──
         }
 

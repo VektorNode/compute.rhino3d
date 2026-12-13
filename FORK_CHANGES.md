@@ -374,6 +374,21 @@ child that quits on its idle span stays counted until the next solve, so `/activ
 for checking billing without waking Rhino, reported a child that no longer ran. The count now
 prunes first; pruning spawns nothing. Same as `9.x.selva` §25.
 
+### 28. Windows children exit without native teardown (SELVA FIX)
+**File:** `src/compute.geometry/Program.cs` — end of `Main`
+
+Upstream 8.x returns from `Main` after `RhinoCore.Dispose()` and `Log.CloseAndFlush()` and leaves
+the rest to the runtime. On Windows the process can live on: after an idle shutdown the child
+stops listening but never exits. Seen on 8.17.0 with Rhino 8.38 and a full desktop plug-in set:
+both children logged "Application is shutting down…" and were still alive 12 hours later, still
+polling `/idlespan`, their logs silent because `Log.CloseAndFlush()` had already run. §27 keeps
+counting such a child, because it prunes only exited processes; the next request removes it
+through §8. Upstream fixed this on 9.x in `05b59c5` ("Exit compute.geometry without native DLL
+teardown", COMPUTE-378, mcneel/compute.rhino3d#958): on Windows the child ends itself with `TerminateProcess` once the
+log is flushed. This is that change, verbatim. `TerminateProcess` does not end helper processes a
+plug-in started; plug-ins have to tie those to their host. `9.x.selva` has the change from upstream
+9.x. Drop this section when `upstream/8.x` adopts it.
+
 ## Non-source divergence
 
 Repo/tooling files with no upstream counterpart, or deliberately changed:

@@ -426,8 +426,9 @@ namespace rhino.compute
                 return;
             try
             {
+                // Whole tree: a helper a plugin started (e.g. PreFormServer.exe) would outlive a plain Kill().
                 if (!process.HasExited)
-                    process.Kill();
+                    process.Kill(entireProcessTree: true);
             }
             catch (Exception ex)
             {

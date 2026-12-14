@@ -103,7 +103,8 @@ progress) but a live process with a dead listener passes the prune. The proxy no
 evicts-and-retries on `HttpRequestError.ConnectionError` only: the connection was never
 established, so no solve is ever duplicated. Each attempt holds upstream's `ChildLease`.
 `EvictChild` kills the process only when no other request holds a lease on it; otherwise it only
-leaves the pool.
+leaves the pool. It kills the whole process tree, as `ShutdownChildren` does, so a helper process a
+plugin started does not outlive the child.
 
 Also logs the child's response body on any non-success status, so 500s from compute.geometry are
 diagnosable from the parent log rather than only forwarded to the caller.
@@ -357,6 +358,15 @@ itself never holds source.
 The Selva plugin builds both (`Selva.GH.Features.Inventory.InventoryExtractor`, `ToComputeJson` and
 `ScriptSourcesJson`), called by reflection like `UISchemaGoo.ToComputeJson` in §3. A plugin without
 them leaves `inventory` out and `grasshopper/scripts` answers 422. Same as `9.x.selva` §26.
+
+### 28. Windows children exit without native teardown (SELVA FIX)
+**File:** `src/compute.geometry/Program.cs` (end of `Main`)
+
+On Windows an idle child ran `Main` to the end (`RhinoCore.Dispose()`, `Log.CloseAndFlush()`), then
+its process never exited: the port closed, but the parent counted it as live until a request was
+refused and evicted it. Upstream fixed this on 9.x only (`05b59c5`, COMPUTE-378, RH-98958) by
+calling `TerminateProcess` after the log flush. This is that commit verbatim. Pending upstream on
+8.x; drop this section once `upstream/8.x` carries it. `9.x.selva` has it from upstream.
 
 ## Non-source divergence
 

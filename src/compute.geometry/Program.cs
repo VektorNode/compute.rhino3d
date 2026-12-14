@@ -126,7 +126,19 @@ namespace compute.geometry
                 RhinoCore.Dispose();
 
             Log.CloseAndFlush();
+
+            // ── BEGIN VEKTORNODE: SELVA FIX — Windows child exit (backport of upstream 9.x 05b59c5) ──
+            // Skip native DLL teardown, where RhinoCore calls into managed code after .NET has shut down (RH-98958).
+            if (OperatingSystem.IsWindows())
+                TerminateProcess(GetCurrentProcess(), 0);
         }
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        static extern IntPtr GetCurrentProcess();
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        static extern bool TerminateProcess(IntPtr hProcess, uint exitCode);
+        // ── END   VEKTORNODE: SELVA FIX — Windows child exit ──
 
         static void ParseCommandLineArgs(string[] args)
         {

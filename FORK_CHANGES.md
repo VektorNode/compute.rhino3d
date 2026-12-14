@@ -103,7 +103,9 @@ progress) but a live process with a dead listener passes the prune. The proxy no
 evicts-and-retries on `HttpRequestError.ConnectionError` only: the connection was never
 established, so no solve is ever duplicated. Each attempt holds upstream's `ChildLease`.
 `EvictChild` kills the process only when no other request holds a lease on it; otherwise it only
-leaves the pool.
+leaves the pool. It kills the whole process tree, as upstream's `ShutdownChildren` does on
+timeout: a helper process a plug-in started (for example Formlabs `PreFormServer.exe`) outlived the
+evicted child. `9.x.selva` §8 still kills only the process (not ported yet).
 
 Also logs the child's response body on any non-success status, so 500s from compute.geometry are
 diagnosable from the parent log rather than only forwarded to the caller.
@@ -373,6 +375,24 @@ Upstream counts the tracked pool, and only a request that picks a child prunes t
 child that quits on its idle span stays counted until the next solve, so `/activechildren`, meant
 for checking billing without waking Rhino, reported a child that no longer ran. The count now
 prunes first; pruning spawns nothing. Same as `9.x.selva` §25.
+
+### 28. Windows children exit without native teardown (SELVA FIX)
+**File:** `src/compute.geometry/Program.cs` — end of `Main`
+
+Upstream 8.x returns from `Main` after `RhinoCore.Dispose()` and `Log.CloseAndFlush()` and leaves
+the rest to the runtime. On Windows the process can live on: after an idle shutdown the child
+stops listening but never exits. Seen on 8.17.0 with Rhino 8.38 and a full desktop plug-in set:
+both children logged "Application is shutting down…" and were still alive 12 hours later, still
+polling `/idlespan`, their logs silent because `Log.CloseAndFlush()` had already run. §27 keeps
+counting such a child, because it prunes only exited processes; the next request removes it
+through §8. Upstream fixed this on 9.x in `05b59c5` ("Exit compute.geometry without native DLL
+teardown", COMPUTE-378, mcneel/compute.rhino3d#958): on Windows the child ends itself with `TerminateProcess` once the
+log is flushed. This is that change, plus one step upstream does not have: `TerminateProcess` skips
+the `ProcessExit` handlers, and a plug-in may end its helper processes there. Measured with a
+plug-in that runs Formlabs `PreFormServer.exe`: on a normal exit the helper ended with the child;
+with `TerminateProcess` alone it survived. So the child first ends the process trees of its direct children
+(`ChildProcesses.cs`). `9.x.selva` has `TerminateProcess` from upstream 9.x but not the helper step
+(not ported yet). Drop the backport part when `upstream/8.x` adopts it.
 
 ## Non-source divergence
 

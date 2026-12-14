@@ -435,8 +435,10 @@ namespace rhino.compute
                 return;
             try
             {
+                // VEKTORNODE: SELVA FIX — kill the whole tree, as ShutdownChildren does on timeout: a helper
+                // process a plug-in started (for example Formlabs PreFormServer.exe) outlived the evicted child.
                 if (!process.HasExited)
-                    process.Kill();
+                    process.Kill(entireProcessTree: true);
             }
             catch (Exception ex)
             {

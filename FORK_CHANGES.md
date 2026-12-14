@@ -74,8 +74,7 @@ matches `schema.outputs[].id` on, or the param itself when it floats in an `RH_O
 - **Contextual inputs of other types.** Upstream drops a contextual param whose TypeName it does
   not list. One whose `AssignContextualDataTree` takes `DataTree<GH_String>` now gets its values
   as text and parses them itself (Selva's Color, File, Image, ValueList), so a new type needs no
-  fork change. Older Selva value lists without that overload get a flat string list through
-  `SetValues` (deprecated).
+  fork change.
 - **Color output.** `GH_Colour` is serialized; upstream skips it.
 - **Custom defaults.** `/io` reports a contextual param's `GetDefaultValue()` (found by reflection)
   when it has one; upstream reports the collected data tree, which is empty for these params.
@@ -88,9 +87,8 @@ matches `schema.outputs[].id` on, or the param itself when it floats in an `RH_O
 switch, helpers after `LogRuntimeMessages`
 
 Any Goo implementing `ISelvaSerializableGoo` (matched by interface name) owns its own wire format.
-A second arm, marked **DEPRECATED — delete in a future major**, serializes older Selva output Goos
-by type name. Both are arms of upstream's switch, so its loop body is unchanged apart from tagging
-the §5 Id once after it.
+It is an arm of upstream's switch, so its loop body is unchanged apart from tagging the §5 Id once
+after it. Every public Selva and selva-canopy build has the marker.
 
 ### 8. Dead-child eviction + proxy retry (SELVA FIX)
 **Files:** `src/rhino.compute/ComputeChildren.cs` (`EvictChild`), `src/rhino.compute/ReverseProxy.cs`
@@ -105,9 +103,6 @@ established, so no solve is ever duplicated. Each attempt holds upstream's `Chil
 `EvictChild` kills the process only when no other request holds a lease on it; otherwise it only
 leaves the pool. It kills the whole process tree, as `ShutdownChildren` does, so a helper process a
 plugin started does not outlive the child.
-
-Also logs the child's response body on any non-success status, so 500s from compute.geometry are
-diagnosable from the parent log rather than only forwarded to the caller.
 
 ### 9. Solve-result cache purge removes every entry (SELVA FIX)
 **File:** `src/compute.geometry/DataCache.cs` — `PurgeSolveResults`

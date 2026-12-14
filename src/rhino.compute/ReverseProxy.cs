@@ -494,14 +494,6 @@ namespace rhino.compute
                             if (sessionId != null && (int)proxyResponse.StatusCode >= 500 && !solved
                                 && !responseString.Contains("\"definition_not_cached\""))
                                 ComputeChildren.DropSessionClaim(sessionId, child.Port);
-                            // VEKTORNODE: SELVA FIX — the child's error body otherwise reaches only the caller.
-                            if (!proxyResponse.IsSuccessStatusCode)
-                            {
-                                const int maxLogged = 4000;
-                                Log.Warning("compute.geometry on port {Port} returned {Status} for {Method} {Path}: {Body}",
-                                    child.Port, (int)proxyResponse.StatusCode, method, req.Path,
-                                    responseString.Length > maxLogged ? responseString.Substring(0, maxLogged) + "…[truncated]" : responseString);
-                            }
                         }
                     }
                     // The child is free once its response is read; a slow client shouldn't hold it.

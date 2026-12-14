@@ -497,37 +497,35 @@ namespace compute.geometry
                     default:
                         if (AcceptsTextTree(contextualParameter))
                             BuildAndAssignContextualTree(contextualParameter, tree, DeserializeText);
-                        else
-                            AssignViaSetValues(contextualParameter, tree);
                         break;
-                    // ── END   VEKTORNODE: IO-HANDLERS — contextual params of other types ──
+                        // ── END   VEKTORNODE: IO-HANDLERS — contextual params of other types ──
                 }
                 return;
             }
-            
+
             inputGroup.Param.VolatileData.Clear();
             inputGroup.Param.ExpireSolution(false); // mark param as expired but don't recompute just yet!
 
             Func<ResthopperObject, IGH_Goo> convert = inputGroup.Param switch
             {
-                Param_Point _      => r => new GH_Point(JsonConvert.DeserializeObject<Point3d>(r.Data)),
-                Param_Vector _     => r => new GH_Vector(JsonConvert.DeserializeObject<Vector3d>(r.Data)),
-                Param_Integer _    => r => new GH_Integer(JsonConvert.DeserializeObject<int>(r.Data)),
-                Param_Number _     => r => new GH_Number(JsonConvert.DeserializeObject<double>(r.Data)),
-                Param_String _     => r => new GH_String(r.Data),
-                Param_Line _       => r => new GH_Line(JsonConvert.DeserializeObject<Line>(r.Data)),
-                Param_Curve _      => DeserializeCurve,
-                Param_Circle _     => r => new GH_Circle(JsonConvert.DeserializeObject<Circle>(r.Data)),
-                Param_Plane _      => r => new GH_Plane(JsonConvert.DeserializeObject<Plane>(r.Data)),
-                Param_Rectangle _  => r => new GH_Rectangle(JsonConvert.DeserializeObject<Rectangle3d>(r.Data)),
-                Param_Box _        => r => new GH_Box(JsonConvert.DeserializeObject<Box>(r.Data)),
-                Param_Surface _    => r => new GH_Surface(JsonConvert.DeserializeObject<Surface>(r.Data)),
-                Param_Brep _       => r => new GH_Brep(JsonConvert.DeserializeObject<Brep>(r.Data)),
-                Param_Mesh _       => r => new GH_Mesh(JsonConvert.DeserializeObject<Mesh>(r.Data)),
-                GH_NumberSlider _  => r => new GH_Number(JsonConvert.DeserializeObject<double>(r.Data)),
+                Param_Point _ => r => new GH_Point(JsonConvert.DeserializeObject<Point3d>(r.Data)),
+                Param_Vector _ => r => new GH_Vector(JsonConvert.DeserializeObject<Vector3d>(r.Data)),
+                Param_Integer _ => r => new GH_Integer(JsonConvert.DeserializeObject<int>(r.Data)),
+                Param_Number _ => r => new GH_Number(JsonConvert.DeserializeObject<double>(r.Data)),
+                Param_String _ => r => new GH_String(r.Data),
+                Param_Line _ => r => new GH_Line(JsonConvert.DeserializeObject<Line>(r.Data)),
+                Param_Curve _ => DeserializeCurve,
+                Param_Circle _ => r => new GH_Circle(JsonConvert.DeserializeObject<Circle>(r.Data)),
+                Param_Plane _ => r => new GH_Plane(JsonConvert.DeserializeObject<Plane>(r.Data)),
+                Param_Rectangle _ => r => new GH_Rectangle(JsonConvert.DeserializeObject<Rectangle3d>(r.Data)),
+                Param_Box _ => r => new GH_Box(JsonConvert.DeserializeObject<Box>(r.Data)),
+                Param_Surface _ => r => new GH_Surface(JsonConvert.DeserializeObject<Surface>(r.Data)),
+                Param_Brep _ => r => new GH_Brep(JsonConvert.DeserializeObject<Brep>(r.Data)),
+                Param_Mesh _ => r => new GH_Mesh(JsonConvert.DeserializeObject<Mesh>(r.Data)),
+                GH_NumberSlider _ => r => new GH_Number(JsonConvert.DeserializeObject<double>(r.Data)),
                 Param_Boolean _ or GH_BooleanToggle _ => r => new GH_Boolean(JsonConvert.DeserializeObject<bool>(r.Data)),
-                GH_Panel _         => r => new GH_String(JsonConvert.DeserializeObject<string>(r.Data)),
-                _                  => null
+                GH_Panel _ => r => new GH_String(JsonConvert.DeserializeObject<string>(r.Data)),
+                _ => null
             };
             if (convert != null)
                 AddTreeData(inputGroup.Param, tree, convert);
@@ -592,31 +590,6 @@ namespace compute.geometry
                 t.GetMethod("AssignContextualDataTree", new[] { typeof(Grasshopper.DataTree<GH_String>) }) != null);
         }
 
-        // Deprecated: Selva value lists whose AssignContextualDataTree predates DataTree<GH_String>
-        // take a flat string list through SetValues. Safe to remove once every deployed Selva plugin
-        // build has the text-tree signature.
-        static void AssignViaSetValues(IGH_ContextualParameter param, Resthopper.IO.DataTree<ResthopperObject> tree)
-        {
-            var setValues = param.GetType().GetMethod("SetValues");
-            if (setValues == null)
-                return;
-
-            var stringList = new List<string>();
-            foreach (KeyValuePair<string, List<ResthopperObject>> entree in tree)
-            {
-                foreach (ResthopperObject restobj in entree.Value)
-                {
-                    string data;
-                    try
-                    { data = JsonConvert.DeserializeObject<string>(restobj.Data) ?? restobj.Data.Trim('"'); }
-                    catch { data = restobj.Data.Trim('"'); }
-                    stringList.Add(data);
-                }
-            }
-            setValues.Invoke(param, new object[] { stringList });
-        }
-        // ── END   VEKTORNODE: IO-HANDLERS — contextual params of other types ──
-
         static GH_String DeserializeText(ResthopperObject restobj)
         {
             try
@@ -637,7 +610,8 @@ namespace compute.geometry
         static bool IsJsonContainer(string data)
         {
             string text = data?.Trim();
-            if (string.IsNullOrEmpty(text) || (text[0] != '{' && text[0] != '[')) return false;
+            if (string.IsNullOrEmpty(text) || (text[0] != '{' && text[0] != '['))
+                return false;
             try
             {
                 Newtonsoft.Json.Linq.JToken.Parse(text);
@@ -682,7 +656,8 @@ namespace compute.geometry
 
         static bool TryDeserializeStruct<T>(string data, out T value) where T : struct
         {
-            try { value = JsonConvert.DeserializeObject<T>(data); return true; }
+            try
+            { value = JsonConvert.DeserializeObject<T>(data); return true; }
             catch (JsonException) { value = default; return false; }
         }
 
@@ -881,16 +856,6 @@ namespace compute.geometry
                         // need no fork change. See Selva.GH ISelvaSerializableGoo.
                         IGH_Goo gooObj when TryGetSelvaGooJson(gooObj, out string selvaJson)
                             => BuildSelvaResthopperObject(gooObj, selvaJson),
-
-                        // DEPRECATED — delete in a future major. Selva output Goos from plugin builds
-                        // (Selva.GH, selva-canopy) that predate ISelvaSerializableGoo. Safe to remove once
-                        // every deployed Selva-family plugin ships the marker.
-                        IGH_Goo gooObj when gooObj.GetType().FullName != null &&
-                                            (gooObj.GetType().FullName.IndexOf("WebDisplay", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                             gooObj.GetType().FullName.IndexOf("FileDataGoo", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                             gooObj.GetType().FullName.IndexOf("UISchemaGoo", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                             gooObj.GetType().FullName.IndexOf("PlotlyFigure", StringComparison.OrdinalIgnoreCase) >= 0)
-                            => gooObj.GetType().GetProperty("Value")?.GetValue(gooObj) is object v ? GetResthopperObject<object>(v, rhinoVersion) : null,
                         // ── END   VEKTORNODE: IO-HANDLERS — Selva output types ──
                         _ => null
                     };

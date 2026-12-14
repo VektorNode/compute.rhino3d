@@ -59,11 +59,13 @@ namespace compute.geometry
         }
 
         static System.Net.Http.HttpClient httpClient;
-        static DateTime lastSpanCheck = DateTime.Now;
-        const int MaxSpanCheckSeconds = 30; // VEKTORNODE: SELVA FIX — idle shutdown on time
+        static DateTime nextSpanCheck = DateTime.Now;
+        static bool stopping;
 
         private async static void TimerTask(object timerState)
         {
+            if (stopping)
+                return;
             bool shutdown = false;
 
             if (ParentProcesses != null)
@@ -78,19 +80,12 @@ namespace compute.geometry
 
             if (!shutdown && parentPort > 0 && idleSpan > 0)
             {
-                // Don't check the server every timer tick. Just check when we start approaching
-                // what we think is our span limit.
-                // VEKTORNODE: SELVA FIX — and at least every MaxSpanCheckSeconds: with one check per
-                // span a child can outlive the span by up to a whole span, and that time is billed.
-                var shouldCheckSpan = DateTime.Now - lastSpanCheck;
-                //Serilog.Log.Debug($"Idle span value is {idleSpan}. Elapsed time {shouldCheckSpan.TotalSeconds} seconds. Last span check {lastSpanCheck.ToLocalTime()}.");
-                if (shouldCheckSpan.TotalSeconds > Math.Min(idleSpan, MaxSpanCheckSeconds))
+                if (DateTime.Now >= nextSpanCheck)
                 {
                     if (httpClient == null)
                         httpClient = new System.Net.Http.HttpClient();
                     string url = $"http://localhost:{parentPort}/idlespan";
-                    lastSpanCheck = DateTime.Now;
-                    Serilog.Log.Debug($"The elapsed time has exceeded the idle span limit");
+                    nextSpanCheck = DateTime.Now.AddSeconds(Math.Clamp(idleSpan / 10, 5, 60));
                     Serilog.Log.Debug($"Checking with parent process at {url}.");
                     try
                     {
@@ -102,11 +97,16 @@ namespace compute.geometry
                         if (!string.IsNullOrEmpty(span))
                         {
                             int serverIdleSpan = int.Parse(span);
-                            Serilog.Log.Debug($"Response received. Parent process idle span is {serverIdleSpan} seconds.");
-                            if (serverIdleSpan + (serverIdleSpan * 0.1) > idleSpan)
+                            Serilog.Log.Debug($"Response received. Parent process has been idle for {serverIdleSpan} seconds (limit {idleSpan}).");
+                            if (serverIdleSpan >= idleSpan)
                             {
                                 Serilog.Log.Debug("Idle span limit reached");
                                 shutdown = true;
+                            }
+                            else
+                            {
+                                // The pool can't reach the span sooner than this; a request starting meanwhile only pushes it later.
+                                nextSpanCheck = DateTime.Now.AddSeconds(Math.Max(idleSpan - serverIdleSpan, 5));
                             }
                         }
                         else
@@ -123,6 +123,7 @@ namespace compute.geometry
 
             if (shutdown)
             {
+                stopping = true;
                 Serilog.Log.Debug("Shutting down child process");
                 var elapsedTime = DateTime.Now - startTime;
                 Serilog.Log.Information("Total elapsed time for child process is " + string.Format("{0:D2} days, {1:D2} hrs, {2:D2} mins, {3:D2} secs", elapsedTime.Days, elapsedTime.Hours, elapsedTime.Minutes, elapsedTime.Seconds));

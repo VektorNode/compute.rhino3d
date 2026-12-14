@@ -221,14 +221,6 @@ Only when `RHINO_COMPUTE_CREATE_HEADLESS_DOC` is on (the Selva setup). With an a
 the recorder retains every solve's state (on Linux it also kills the child). Undo is turned off on
 the document the solve creates. Same as `9.x.selva` §6.
 
-### 19. Idle shutdown on time (SELVA FIX)
-**File:** `src/compute.geometry/Shutdown.cs` — `TimerTask`
-
-Upstream asks the parent for its idle time once per `idlespan`, so a child outlives the span by
-up to a whole span, and core-hour billing runs for all of it: a 5-minute span billed 5–10. The
-child now asks at least every `MaxSpanCheckSeconds` (30), so it exits within 30 s of the span.
-Same as `9.x.selva` §15.
-
 ### 20. Limits a client can read (SELVA)
 **Files:** `src/rhino.compute/ReverseProxy.cs` — `MapEndpoints`; `src/compute.geometry/FixedEndpoints.cs` — `GetLimits`
 
@@ -365,14 +357,6 @@ itself never holds source.
 The Selva plugin builds both (`Selva.GH.Features.Inventory.InventoryExtractor`, `ToComputeJson` and
 `ScriptSourcesJson`), called by reflection like `UISchemaGoo.ToComputeJson` in §3. A plugin without
 them leaves `inventory` out and `grasshopper/scripts` answers 422. Same as `9.x.selva` §26.
-
-### 27. `/activechildren` drops children that exited (SELVA FIX)
-**File:** `src/rhino.compute/ComputeChildren.cs` (`CurrentChildCount`)
-
-Upstream counts the tracked pool, and only a request that picks a child prunes the exited ones. A
-child that quits on its idle span stays counted until the next solve, so `/activechildren`, meant
-for checking billing without waking Rhino, reported a child that no longer ran. The count now
-prunes first; pruning spawns nothing. Same as `9.x.selva` §25.
 
 ## Non-source divergence
 
